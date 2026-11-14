@@ -1,50 +1,33 @@
-import { HardhatUserConfig } from "hardhat/config";
-import "@nomicfoundation/hardhat-ethers";
-import "dotenv/config";
+require("@nomicfoundation/hardhat-ethers");
+require("@nomicfoundation/hardhat-verify");
+require("dotenv/config");
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
-  zksolc: {
-    version: "1.4.1",
-    compilerSource: "binary",
-    settings: {
-      optimizer: {
-        enabled: true,
-      },
+  defaultNetwork: 'sepolia',
+  networks: {
+    hardhat: {},
+    sepolia: {
+      url: 'https://eth-sepolia.g.alchemy.com/public',
+      accounts: [`0x${process.env.PRIVATE_KEY}`],
     },
   },
-  defaultNetwork:'sepolia',
-  networks: {
-    hardhat:{},
-    sepolia:{
-      url:'https://eth-sepolia.g.alchemy.com/public',
-      accounts:[`0x${process.env.PRIVATE_KEY}`],
+  etherscan: {
+    apiKey: {
+      sepolia: process.env.ETHERSCAN_API_KEY || '',
     },
-    // zkSyncSepoliaTestnet: {
-    //   url: "https://sepolia.era.zksync.dev",
-    //   ethNetwork: "sepolia",
-    //   zksync: true,
-    //   chainId: 300,
-    //   verifyURL:
-    //     "https://explorer.sepolia.era.zksync.dev/contract_verification",
-    // },
-    zkSyncMainnet: {
-      url: "https://mainnet.era.zksync.io",
-      ethNetwork: "mainnet",
-      zksync: true,
-      chainId: 324,
-      verifyURL:
-        "https://zksync2-mainnet-explorer.zksync.io/contract_verification",
-    },
+  },
+  sourcify: {
+    enabled: false,
   },
   paths: {
-    artifacts: "./artifacts-zk",
-    cache: "./cache-zk",
-    sources: "./contracts",
-    tests: "./test",
+    artifacts: './artifacts-zk',
+    cache: './cache-zk',
+    sources: './contracts',
+    tests: './test',
   },
   solidity: {
-    version: "0.8.23",
+    version: '0.8.23',
     settings: {
       optimizer: {
         enabled: true,
@@ -53,3 +36,16 @@ module.exports = {
     },
   },
 };
+
+/*
+ * HOW TO VERIFY ON SEPOLIA ETHERSCAN
+ * ─────────────────────────────────────────────────────────────────────────────
+ * 1. Get a free API key at https://etherscan.io/register
+ * 2. Add it to web3/.env:
+ *      ETHERSCAN_API_KEY=your_key_here
+ * 3. After deploying, run:
+ *      npx hardhat verify --network sepolia <DEPLOYED_CONTRACT_ADDRESS>
+ *
+ * The constructor takes no arguments so no extra --constructor-args flag needed.
+ * Re-verify after every redeployment.
+ */

@@ -1,5 +1,5 @@
 /* global BigInt */
-import React, { useEffect, useContext, createContext } from "react";
+import React, { useContext, createContext } from "react";
 import {
   useActiveAccount,
   useReadContract,
@@ -38,6 +38,19 @@ export const StateContextProvider = ({ children }) => {
   const account = useActiveAccount();
   const address = account?.address;
 
+  // ─── Admin ─────────────────────────────────────────────────────────────────
+  const { data: adminAddress } = useReadContract({
+    contract,
+    method: "admin",
+    params: [],
+  });
+
+  const isAdmin =
+    address && adminAddress
+      ? address.toLowerCase() === adminAddress.toLowerCase()
+      : false;
+
+  // ─── Wallet connection ─────────────────────────────────────────────────────
   const connectMetamask = async () => {
     await connect(async () => {
       await wallet.connect({ client, chain: sepolia });
@@ -45,8 +58,7 @@ export const StateContextProvider = ({ children }) => {
     });
   };
 
-  const { mutateAsync: sendTxCreateCampaign } = useSendTransaction();
-
+  // ─── Validation ────────────────────────────────────────────────────────────
   const validateCampaignData = (form) => {
     const errors = [];
     if (!form.title?.trim()) errors.push("Title is required");
@@ -66,17 +78,15 @@ export const StateContextProvider = ({ children }) => {
 
   const testContractConnection = async () => {
     try {
-      const data = await readContract({
-        contract,
-        method: "getCampaigns",
-        params: [],
-      });
-      console.log("data read successfully:", data);
+      await readContract({ contract, method: "getCampaigns", params: [] });
       return true;
     } catch {
       return false;
     }
   };
+
+  // ─── Campaign actions ──────────────────────────────────────────────────────
+  const { mutateAsync: sendTxCreateCampaign } = useSendTransaction();
 
   const publishCampaign = async (form) => {
     if (!address) throw new Error("Please connect your wallet first");
@@ -93,9 +103,8 @@ export const StateContextProvider = ({ children }) => {
     const [year, month, day] = form.deadline.split("-").map(Number);
     const deadlineDate = new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
     const deadlineInSeconds = Math.floor(deadlineDate.getTime() / 1000);
-    const currentTimestamp = Math.floor(Date.now() / 1000);
 
-    if (deadlineInSeconds <= currentTimestamp)
+    if (deadlineInSeconds <= Math.floor(Date.now() / 1000))
       throw new Error("Deadline must be in the future");
 
     const transaction = prepareContractCall({
@@ -108,12 +117,14 @@ export const StateContextProvider = ({ children }) => {
         targetWei,
         BigInt(deadlineInSeconds),
         form.image.trim(),
+        (form.category || 'Other').trim(),
       ],
     });
 
     return await sendTxCreateCampaign(transaction);
   };
 
+  // ─── Read campaigns ────────────────────────────────────────────────────────
   const { data: campaignsData } = useReadContract({
     contract,
     method: "getCampaigns",
@@ -122,21 +133,28 @@ export const StateContextProvider = ({ children }) => {
 
   const getCampaigns = () =>
     campaignsData
-      ? campaignsData.map((c, i) => ({
-          owner: c.owner,
-          title: c.title,
-          description: c.description,
-          target: toEther(c.target),
-          deadline: Number(c.deadline),
-          amountCollected: toEther(c.amountCollected),
-          image: c.image,
-          pId: i,
-        }))
+      ? campaignsData
+          .map((c, i) => ({
+            owner: c.owner,
+            title: c.title,
+            description: c.description,
+            target: toEther(c.target),
+            deadline: Number(c.deadline),
+            amountCollected: toEther(c.amountCollected),
+            image: c.image,
+            category: c.category || 'Other',
+            isRemoved: c.isRemoved,
+            withdrawn: c.withdrawn,
+            isCancelled: c.isCancelled,
+            pId: i,
+          }))
+          .filter((c) => !c.isRemoved)
       : [];
 
   const getUserCampaigns = () =>
     address ? getCampaigns().filter((c) => c.owner === address) : [];
 
+  // ─── Donate ────────────────────────────────────────────────────────────────
   const { mutateAsync: sendTxDonate } = useSendTransaction();
 
   const donate = async (pId, amount) => {
@@ -154,23 +172,111 @@ export const StateContextProvider = ({ children }) => {
     return await sendTxDonate(transaction);
   };
 
-  // ✅ useGetDonations hook
-const useGetDonations = (pId, contract) => {
-  const { data, isLoading, error } = useReadContract({
-    contract,
-    method: "getDonators",
-    params: [BigInt(pId)],
-  });
+  // ─── Withdraw funds (owner, goal met, after deadline) ─────────────────────
+  const { mutateAsync: sendTxWithdraw } = useSendTransaction();
 
-  const donations = data
-    ? data[0].map((donator, i) => ({
-        donator,
-        donation: toEther(data[1][i]),
-      }))
-    : [];
+  const withdrawFunds = async (pId) => {
+    const transaction = prepareContractCall({
+      contract,
+      method: "withdrawFunds",
+      params: [BigInt(pId)],
+    });
+    return await sendTxWithdraw(transaction);
+  };
 
-  return { donations, isLoading, error };
-};
+  // ─── Claim refund (donor, goal not met OR removed, after deadline) ─────────
+  const { mutateAsync: sendTxRefund } = useSendTransaction();
+
+  const claimRefund = async (pId) => {
+    const transaction = prepareContractCall({
+      contract,
+      method: "claimRefund",
+      params: [BigInt(pId)],
+    });
+    return await sendTxRefund(transaction);
+  };
+
+  const getContribution = async (pId, donorAddress) => {
+    const data = await readContract({
+      contract,
+      method: "getContribution",
+      params: [BigInt(pId), donorAddress],
+    });
+    return toEther(data);
+  };
+
+  // ─── Admin: remove campaign ────────────────────────────────────────────────
+  const { mutateAsync: sendTxAdmin } = useSendTransaction();
+
+  const removeCampaign = async (pId) => {
+    if (!isAdmin) throw new Error("Only admin can remove campaigns");
+
+    const transaction = prepareContractCall({
+      contract,
+      method: "removeCampaign",
+      params: [BigInt(pId)],
+    });
+
+    return await sendTxAdmin(transaction);
+  };
+
+  // ─── Post update (owner only) ──────────────────────────────────────────────
+  const { mutateAsync: sendTxUpdate } = useSendTransaction();
+
+  const postUpdate = async (pId, message) => {
+    if (!address) throw new Error("Please connect your wallet first");
+    const transaction = prepareContractCall({
+      contract,
+      method: "postUpdate",
+      params: [BigInt(pId), message],
+    });
+    return await sendTxUpdate(transaction);
+  };
+
+  const getUpdates = async (pId) => {
+    const data = await readContract({
+      contract,
+      method: "getUpdates",
+      params: [BigInt(pId)],
+    });
+    return data
+      ? data.map((u) => ({
+          timestamp: Number(u.timestamp),
+          message: u.message,
+        }))
+      : [];
+  };
+
+  // ─── Cancel campaign (owner only) ─────────────────────────────────────────
+  const { mutateAsync: sendTxCancel } = useSendTransaction();
+
+  const cancelCampaign = async (pId) => {
+    if (!address) throw new Error("Please connect your wallet first");
+    const transaction = prepareContractCall({
+      contract,
+      method: "cancelCampaign",
+      params: [BigInt(pId)],
+    });
+    return await sendTxCancel(transaction);
+  };
+
+  // ─── Donations hook ────────────────────────────────────────────────────────
+  const useGetDonations = (pId, contract) => {
+    const { data, isLoading, error } = useReadContract({
+      contract,
+      method: "getDonators",
+      params: [BigInt(pId)],
+    });
+
+    const donations = data
+      ? data[0].map((donator, i) => ({
+          donator,
+          donation: toEther(data[1][i]),
+        }))
+      : [];
+
+    return { donations, isLoading, error };
+  };
 
   return (
     <StateContext.Provider
@@ -183,6 +289,15 @@ const useGetDonations = (pId, contract) => {
         getUserCampaigns,
         donate,
         getDonations: useGetDonations,
+        removeCampaign,
+        withdrawFunds,
+        claimRefund,
+        getContribution,
+        postUpdate,
+        getUpdates,
+        cancelCampaign,
+        isAdmin,
+        adminAddress,
         isConnected: !!address,
         testContractConnection,
       }}
