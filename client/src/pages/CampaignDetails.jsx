@@ -29,7 +29,7 @@ const CampaignDetails = () => {
     isAdmin, removeCampaign,
     withdrawFunds, claimRefund, getContribution,
     postUpdate, getUpdates, cancelCampaign,
-    getCampaigns,
+    getCampaigns, connectMetamask,
   } = useStateContext();
 
   const [campaign, setCampaign] = useState(navState || null);
@@ -426,7 +426,7 @@ const CampaignDetails = () => {
                   </div>
                   <CustomButton btnType="button" title={!address ? 'Connect Wallet' : 'Fund Campaign'}
                     styles={`w-full ${!address ? 'bg-[#8c6dfd]' : 'bg-[#1dc071]'}`}
-                    handleClick={!address ? () => toast.error('Please connect your wallet') : handleDonate} />
+                    handleClick={!address ? connectMetamask : handleDonate} />
                 </div>
               )}
             </div>
