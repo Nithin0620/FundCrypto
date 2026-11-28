@@ -67,19 +67,19 @@ const CampaignDetails = () => {
       const found = all[parseInt(id)];
       if (found) setCampaign(found);
     }
-  }, [id, navState]);
+  }, [id, navState, getCampaigns]);
 
   useEffect(() => {
     if (campaign && address) {
       getContribution(campaign.pId, address).then(setMyContribution).catch(() => {});
     }
-  }, [campaign, address]);
+  }, [campaign, address, getContribution]);
 
   useEffect(() => {
     if (campaign) {
       getUpdates(campaign.pId).then(setUpdates).catch(() => {});
     }
-  }, [campaign]);
+  }, [campaign, getUpdates]);
 
   const { donations: donators, error } = getDonations(campaign ? campaign.pId : 0, contract);
   useEffect(() => { if (error) console.error(error); }, [error]);

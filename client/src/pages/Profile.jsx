@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 const client = createThirdwebClient({ clientId: '595d28d6cc301f4dd7c24bf6f5fda355' });
 
 const Profile = () => {
-  const { address, contract, getUserCampaigns, getCampaigns, getDonations } = useStateContext();
+  const { address, contract, getUserCampaigns, getCampaigns } = useStateContext();
 
   const { display: ensDisplay } = useENS(address);
 
@@ -36,10 +36,9 @@ const Profile = () => {
       setDonatedTo(contributed);
       setIsLoading(false);
     }
-  }, [address, contract]);
+  }, [address, contract, getCampaigns, getUserCampaigns]);
 
   const totalRaised = myCampaigns.reduce((sum, c) => sum + parseFloat(c.amountCollected || 0), 0);
-  const shortAddress = address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '';
 
   const copyAddress = () => {
     navigator.clipboard.writeText(address);

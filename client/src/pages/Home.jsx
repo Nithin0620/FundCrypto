@@ -21,7 +21,7 @@ const Home = () => {
 
   useEffect(() => {
     if (contract) fetchCampaigns();
-  }, [address, contract]);
+  }, [address, contract, fetchCampaigns]);
 
   const filtered = useMemo(() => {
     let list = campaigns;
