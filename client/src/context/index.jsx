@@ -29,7 +29,7 @@ export const StateContextProvider = ({ children }) => {
   const contract = getContract({
     client,
     chain: sepolia,
-    address: "0x148415669a843c11eaa548e9ab4be9e5836a315a",
+    address: "0x16772F7cBC56937E9EDBb1482fD9ed33a0BD95fc",
     abi: contractABI.abi,
   });
 

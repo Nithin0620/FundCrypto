@@ -147,7 +147,7 @@ contract FundCrypto {
         );
         require(
             c.amountCollected < c.target || c.isRemoved || c.isCancelled,
-            "Goal was met — refunds not available"
+            "Goal was met - refunds not available"
         );
         require(!c.withdrawn, "Funds already withdrawn by owner");
 

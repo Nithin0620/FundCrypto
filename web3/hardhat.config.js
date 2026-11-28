@@ -1,5 +1,4 @@
-require("@nomicfoundation/hardhat-ethers");
-require("@nomicfoundation/hardhat-verify");
+require("@nomicfoundation/hardhat-toolbox");
 require("dotenv/config");
 
 /** @type import('hardhat/config').HardhatUserConfig */
@@ -9,7 +8,9 @@ module.exports = {
     hardhat: {},
     sepolia: {
       url: 'https://eth-sepolia.g.alchemy.com/public',
-      accounts: [`0x${process.env.PRIVATE_KEY}`],
+      ...(process.env.PRIVATE_KEY
+        ? { accounts: [`0x${process.env.PRIVATE_KEY}`] }
+        : {}),
     },
   },
   etherscan: {

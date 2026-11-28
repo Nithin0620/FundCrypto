@@ -11,8 +11,9 @@ import { useStateContext } from '../context';
 import CountBox from '../components/CountBox';
 import CustomButton from '../components/CustomButton';
 import Loader from '../components/Loader';
+import ConfirmModal from '../components/ConfirmModal';
 import { calculateBarPercentage, daysLeft } from '../utils';
-import { thirdweb } from '../assets';
+import { profile } from '../assets';
 import useENS from '../hooks/useENS';
 
 const MIN_DONATION = 0.001;
@@ -38,6 +39,7 @@ const CampaignDetails = () => {
   const [updates, setUpdates] = useState([]);
   const [updateMsg, setUpdateMsg] = useState('');
   const [activeTab, setActiveTab] = useState('story');
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const { display: creatorDisplay } = useENS(campaign?.owner);
 
@@ -121,7 +123,6 @@ const CampaignDetails = () => {
   };
 
   const handleRemove = async () => {
-    if (!window.confirm('Remove this campaign? This cannot be undone.')) return;
     setIsLoading(true);
     try {
       await removeCampaign(campaign.pId);
@@ -132,7 +133,6 @@ const CampaignDetails = () => {
   };
 
   const handleCancel = async () => {
-    if (!window.confirm('Cancel this campaign? Donors will be able to claim refunds.')) return;
     setIsLoading(true);
     try {
       await cancelCampaign(campaign.pId);
@@ -140,6 +140,23 @@ const CampaignDetails = () => {
       navigate('/');
     } catch (err) { toast.error(err.message || 'Failed to cancel'); }
     finally { setIsLoading(false); }
+  };
+
+  const confirmConfigs = {
+    cancel: {
+      title: 'Cancel campaign?',
+      message: 'Donors will be able to claim refunds after cancellation.',
+      confirmText: 'Cancel Campaign',
+      danger: true,
+      onConfirm: async () => { setConfirmAction(null); await handleCancel(); },
+    },
+    remove: {
+      title: 'Remove campaign?',
+      message: 'This will remove the campaign from active listings. This cannot be undone.',
+      confirmText: 'Remove Campaign',
+      danger: true,
+      onConfirm: async () => { setConfirmAction(null); await handleRemove(); },
+    },
   };
 
   const handleWithdraw = async () => {
@@ -202,18 +219,23 @@ const CampaignDetails = () => {
       {isLoading && <Loader />}
 
       <Helmet>
-        <title>{campaign.title} — FundCrypto</title>
+        <title>{campaign.title} | FundCrypto</title>
         <meta name="description" content={campaign.description?.slice(0, 160)} />
         <meta property="og:title" content={campaign.title} />
         <meta property="og:description" content={campaign.description?.slice(0, 160)} />
         <meta property="og:image" content={campaign.image} />
         <meta property="og:url" content={window.location.href} />
-        <meta property="og:type" content="website" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={campaign.title} />
         <meta name="twitter:description" content={campaign.description?.slice(0, 160)} />
         <meta name="twitter:image" content={campaign.image} />
       </Helmet>
+      {isLoading && <Loader />}
+      <ConfirmModal
+        open={!!confirmAction}
+        {...(confirmAction ? confirmConfigs[confirmAction] : {})}
+        onCancel={() => setConfirmAction(null)}
+      />
 
       {campaign.isCancelled && (
         <div className="w-full mb-6 py-3 px-5 bg-red-900/40 border border-red-600 rounded-[10px]">
@@ -245,7 +267,7 @@ const CampaignDetails = () => {
             <h4 className="font-epilogue font-semibold text-[18px] text-white uppercase">Creator</h4>
             <div className="mt-[20px] flex flex-row items-center flex-wrap gap-[14px]">
               <div className="w-[52px] h-[52px] flex items-center justify-center rounded-full bg-[#2c2f32]">
-                <img src={thirdweb} alt="user" className="w-[60%] h-[60%] object-contain" />
+                <img src={profile} alt="user" className="w-[60%] h-[60%] object-contain" />
               </div>
               <div>
                 <h4 className="font-epilogue font-semibold text-[14px] text-white break-all">{creatorDisplay}</h4>
@@ -259,10 +281,10 @@ const CampaignDetails = () => {
             )}
             <div className="mt-4 flex gap-3 flex-wrap">
               {isOwner && !campaign.isCancelled && !isCampaignEnded && (
-                <CustomButton btnType="button" title="Cancel Campaign" styles="bg-orange-600" handleClick={handleCancel} />
+                <CustomButton btnType="button" title="Cancel Campaign" styles="bg-orange-600" handleClick={() => setConfirmAction('cancel')} />
               )}
               {isAdmin && (
-                <CustomButton btnType="button" title="Remove (Admin)" styles="bg-red-600" handleClick={handleRemove} />
+                <CustomButton btnType="button" title="Remove (Admin)" styles="bg-red-600" handleClick={() => setConfirmAction('remove')} />
               )}
             </div>
           </div>
@@ -314,6 +336,7 @@ const CampaignDetails = () => {
               </div>
             )}
           </div>
+          )}
 
           {/* Stats tab */}
           {activeTab === 'stats' && (() => {

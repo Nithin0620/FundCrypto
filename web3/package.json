@@ -1,21 +1,16 @@
 {
   "name": "hardhat-javascript-starter",
   "scripts": {
-    "build": "npx thirdweb@latest detect",
+    "build": "npx hardhat compile",
     "deploy": "npx thirdweb@latest deploy",
     "publish": "npx thirdweb@latest publish"
   },
   "devDependencies": {
-    "@matterlabs/hardhat-zksync-solc": "^1.1.14",
-    "@matterlabs/hardhat-zksync-verify": "^1.7.1",
-    "@nomicfoundation/hardhat-ethers": "^4.0.0",
-    "@nomicfoundation/hardhat-toolbox": "^6.1.0",
-    "ethers": "^6.15.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "hardhat": "^2.26.3"
   },
   "dependencies": {
     "@thirdweb-dev/contracts": "^3.8.0",
-    "dotenv": "^17.2.1",
-    "zksync-ethers": "^5.7.0"
+    "dotenv": "^17.2.1"
   }
 }
