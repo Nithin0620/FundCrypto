@@ -12,16 +12,16 @@ const Home = () => {
 
   const { address, contract, getCampaigns } = useStateContext();
 
-  const fetchCampaigns = async () => {
-    setIsLoading(true);
-    const data = getCampaigns();
-    setCampaigns(data);
-    setIsLoading(false);
-  };
-
   useEffect(() => {
+    const fetchCampaigns = async () => {
+      setIsLoading(true);
+      const data = getCampaigns();
+      setCampaigns(data);
+      setIsLoading(false);
+    };
+
     if (contract) fetchCampaigns();
-  }, [address, contract, fetchCampaigns]);
+  }, [address, contract, getCampaigns]);
 
   const filtered = useMemo(() => {
     let list = campaigns;
